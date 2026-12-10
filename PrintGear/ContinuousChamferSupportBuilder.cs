@@ -1,4 +1,4 @@
-﻿using Rhino;
+using Rhino;
 using Rhino.Geometry;
 using Rhino.Geometry.Intersect;
 
@@ -39,12 +39,12 @@ internal static class ContinuousChamferSupportBuilder
         if (!RhinoMath.IsValidDouble(tipLineWidth) ||
             tipLineWidth <= tolerance * 4.0)
         {
-            error = "噴嘴尺寸必須大於文件絕對公差的四倍。";
+            error = "接觸齒寬必須大於文件絕對公差的四倍。";
             return null;
         }
         if (tipLineWidth > parameters.Thickness + tolerance)
         {
-            error = "噴嘴尺寸不可大於支撐厚度。";
+            error = "接觸齒寬（列印噴頭尺寸 + 0.1 mm）不可大於支撐厚度。";
             return null;
         }
         if (!outline.IsValid || !outline.IsClosed)
@@ -166,8 +166,15 @@ internal static class ContinuousChamferSupportBuilder
 
         var halfHeight = toothHeight / 2.0;
         var endSafety = Math.Max(tolerance * 4.0, toothHeight * 0.005);
-        var firstCenterZ = minimumZ + halfHeight + endSafety;
-        var lastCenterZ = maximumZ - halfHeight - endSafety;
+        // Tooth height equals the configured layer height. Keep complete teeth inside the inset band.
+        var endInsetZ = toothHeight * 5.0;
+        var firstCenterZ = minimumZ + endInsetZ + halfHeight + endSafety;
+        var lastCenterZ = maximumZ - endInsetZ - halfHeight - endSafety;
+        if (firstCenterZ >= lastCenterZ)
+        {
+            error = "接觸邊頭尾各扣除列印層高 × 5 後，高度不足以放置完整齒尖。";
+            return null;
+        }
         // At a triangular apex the available root width tends to zero. Locate the
         // nearest complete tooth at each end before distributing the requested count.
         bool CanPlaceEnd(double centerZ)
@@ -291,6 +298,17 @@ internal static class ContinuousChamferSupportBuilder
         {
             error =
                 "無法建立全部指定齒尖（包含頭尾）；請調整輪廓或齒尺寸，未輸出不完整支撐。";
+            return null;
+        }
+
+        // The selected edge is the contact limit, not the tooth root. Move both
+        // body and teeth inward together so the full outer tooth rail lands on it.
+        var contactAlignment = Transform.Translation(
+            -horizontalOutward * parameters.ContactClearance);
+        if (!chamferedBody.Transform(contactAlignment) ||
+            teeth.Any(tooth => !tooth.Solid.Transform(contactAlignment)))
+        {
+            error = "無法將齒尖對齊選取的接觸邊，未輸出支撐。";
             return null;
         }
 

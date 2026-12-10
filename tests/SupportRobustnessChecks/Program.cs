@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using PrintGear;
@@ -34,9 +34,9 @@ internal static class Program
                 using var outline=triangle
                     ?new PolylineCurve(new[]{edge.PointAtStart,edge.PointAtEnd,new Point3d(0,0,0),edge.PointAtStart})
                     :new PolylineCurve(new[]{edge.PointAtStart,edge.PointAtEnd,new Point3d(0,0,20),new Point3d(0,0,0),edge.PointAtStart});
-                using var solid=ContinuousChamferSupportBuilder.Create(outline,edge,new(2,.4,.2),.4,5,tolerance,out var count,out var report,out var error);
+                using var solid=ContinuousChamferSupportBuilder.Create(outline,edge,new(2,.4,SupportParameters.ToothHeight(.2)),SupportParameters.ToothWidth(.4,1),5,tolerance,out var count,out var report,out var error);
                 if(solid is null||!solid.IsSolid||!solid.IsValid||count!=5)throw new Exception(error);
-                using var probe=edge.DuplicateCurve();probe.Translate(.125,0,0);
+                using var probe=edge.DuplicateCurve();probe.Translate(-.125,0,0);
                 if(!Rhino.Geometry.Intersect.Intersection.CurveBrep(probe,solid,.0001,out var overlap,out var points))throw new Exception("Cannot inspect tooth bands");
                 foreach(var curve in overlap)curve.Dispose();
                 var heights=points.Select(pt=>pt.Z).OrderBy(z=>z).ToArray();
@@ -48,7 +48,8 @@ internal static class Program
                     centers.Add((heights[i+1]+heights[i])/2);
                 }
                 for(var i=1;i<4;i++)if(Math.Abs((centers[i+1]-centers[i])-(centers[1]-centers[0]))>.002)throw new Exception("Teeth not equally spaced");
-                if(heights[0]>.25 || 20-heights[^1]>.25)throw new Exception("End tooth moved excessively far from endpoint");
+                if(heights[0]<1-.002 || heights[^1]>19+.002)throw new Exception("Tooth escaped inset band");
+                if(heights[0]>1.5 || 20-heights[^1]>1.5)throw new Exception("End tooth moved excessively far from inset boundary");
                 results.Add("PASS "+name);
             }catch(Exception e){results.Add("FAIL "+name+": "+e.Message);}
             Console.WriteLine(results[^1]);

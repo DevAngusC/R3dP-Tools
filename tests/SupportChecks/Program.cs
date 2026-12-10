@@ -23,15 +23,20 @@ internal static class Program
     [MethodImpl(MethodImplOptions.NoInlining)] private static int Run()
     {
         using var core = new RhinoCore(new[] { "/NOSPLASH" },WindowStyle.NoWindow);
+        if (Math.Abs(SupportParameters.ToothWidth(.4 / 25.4, 1.0 / 25.4) * 25.4 - .45) > 1e-9 ||
+            Math.Abs(SupportParameters.ToothHeight(.2 / 25.4) * 25.4 - .2) > 1e-9)
+            throw new Exception("Inch conversion changed physical tooth dimensions");
         var failures = 0;
         var results = new List<string>();
         void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
-        foreach (var height in new[] { .2, .3 })
-        foreach (var nozzle in new[] { .2, .4, .6, .8 })
+        foreach (var layerHeight in new[] { .2, .3 })
+        foreach (var nozzleSize in new[] { .2, .4, .6, .8 })
         foreach (var curved in new[] { false, true })
         foreach (var reverse in new[] { false, true })
         foreach (var count in new[] { 2, 5, 9 })
         {
+            var height = SupportParameters.ToothHeight(layerHeight);
+            var nozzle = SupportParameters.ToothWidth(nozzleSize, 1.0);
             var name = $"nozzle={nozzle} height={height} curved={curved} reverse={reverse} count={count}";
             try
             {
@@ -50,25 +55,28 @@ internal static class Program
                 Check(solid is not null && solid.IsValid && solid.IsSolid,error);
                 Check(actual==count && report.SkippedCount==0,"Wrong count");
                 // Independently recover tooth bands by intersecting a probe line outside the body.
-                // At y=0, a point 0.125 mm beyond the original boundary must be inside each tooth.
+                // At y=0, a point 0.125 mm inside the original boundary must be inside each tooth.
                 using var ascending = edge.DuplicateCurve();
                 if (ascending.PointAtStart.Z > ascending.PointAtEnd.Z) ascending.Reverse();
                 var start = Rhino.Geometry.Intersect.Intersection.CurvePlane(ascending,
-                    new Plane(new Point3d(0,0,height/2+.004),Vector3d.ZAxis),.001)[0].ParameterA;
+                    new Plane(new Point3d(0,0,height*5+height/2+.004),Vector3d.ZAxis),.001)[0].ParameterA;
                 var end = Rhino.Geometry.Intersect.Intersection.CurvePlane(ascending,
-                    new Plane(new Point3d(0,0,20-height/2-.004),Vector3d.ZAxis),.001)[0].ParameterA;
+                    new Plane(new Point3d(0,0,20-height*5-height/2-.004),Vector3d.ZAxis),.001)[0].ParameterA;
                 var s0=ascending.GetLength(new Interval(ascending.Domain.Min,start));
                 var s1=ascending.GetLength(new Interval(ascending.Domain.Min,end));
                 for(var i=0;i<count;i++) {
                     var length=s0+(s1-s0)*i/(count-1);
                     Check(ascending.LengthParameter(length,out var t),"Length lookup");
-                    var pt=ascending.PointAt(t)+new Vector3d(.125,0,0);
+                    var pt=ascending.PointAt(t)+new Vector3d(-.125,0,0);
                     Check(solid!.IsPointInside(pt,.001,true),$"Missing tooth {i}");
+                    var boundary = ascending.PointAt(t);
+                    Check(solid.ClosestPoint(boundary).DistanceTo(boundary)<.002,"Tip does not meet selected edge");
+                    Check(!solid.IsPointInside(boundary+new Vector3d(.02,0,0),.001,true),"Tooth protrudes beyond selected edge");
                     Check(solid.IsPointInside(pt+new Vector3d(0,nozzle/2-.01,0),.001,true),"Tooth too narrow");
                     Check(!solid.IsPointInside(pt+new Vector3d(0,nozzle/2+.01,0),.001,true),"Tooth too wide");
                     if(i<count-1) {
                         ascending.LengthParameter(length+(s1-s0)/(count-1)/2,out t);
-                        Check(!solid.IsPointInside(ascending.PointAt(t)+new Vector3d(.125,0,0),.001,true),"Gap filled");
+                        Check(!solid.IsPointInside(ascending.PointAt(t)+new Vector3d(-.125,0,0),.001,true),"Gap filled");
                     }
                 }
                 results.Add("PASS "+name);

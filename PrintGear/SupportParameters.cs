@@ -1,4 +1,4 @@
-﻿using Rhino;
+using Rhino;
 
 namespace PrintGear;
 
@@ -8,6 +8,11 @@ internal readonly record struct SupportParameters(
     double ContactClearance,
     double ContactWidth)
 {
+    public static double ToothWidth(double nozzleSize, double millimetersToDocument)
+        => nozzleSize + 0.05 * millimetersToDocument;
+
+    public static double ToothHeight(double layerHeight) => layerHeight;
+
     public bool IsValid(double tolerance, out string error)
     {
         if (Thickness <= tolerance)

@@ -93,7 +93,11 @@ public sealed class PrintGridfinityCommand : Command
                     || !brep.Transform(Transform.Translation(point.Point()-Point3d.Origin)))
                     throw new InvalidOperationException("單位或位置轉換失敗。");
                 using var attributes = new ObjectAttributes { Name = $"Gridfinity_{role}_{p.Columns}x{p.Rows}" };
-                attributes.SetUserString("PrintGridfinity.Version", "3");
+                attributes.SetUserString("PrintGridfinity.Version", "4");
+                attributes.SetUserString("PrintGridfinity.MagnetRoof", role == "Male" ? "SequentialBridge" : "Flat");
+                attributes.SetUserString("PrintGridfinity.BridgeLayerHeight", role == "Male" ? "0.2" : "0");
+                attributes.SetUserString("PrintGridfinity.BridgeLayers", role == "Male" ? "2" : "0");
+                attributes.SetUserString("PrintGridfinity.BridgeWidth", (role == "Male" ? p.BridgeWidth : 0).ToString("G",CultureInfo.InvariantCulture));
                 attributes.SetUserString("PrintGridfinity.Output", output.ToString());
                 attributes.SetUserString("PrintGridfinity.BaseStyle", p.BaseStyle.ToString());
                 attributes.SetUserString("PrintGridfinity.Role", role);

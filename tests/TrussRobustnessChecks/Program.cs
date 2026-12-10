@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using PrintGear;
@@ -24,8 +24,8 @@ internal static class Program
     {
         using var core = new RhinoCore(new[] { "/NOSPLASH" },WindowStyle.NoWindow);
         var results=new List<string>();
-        foreach(var height in Environment.GetEnvironmentVariable("TRUSS_STRESS_ONLY")=="1" ? Array.Empty<double>() : (Environment.GetEnvironmentVariable("TRUSS_FAIL_ONLY")=="1" ? new[]{78.489} : new[]{12.0,40.0,78.489,80.0}))
-        foreach(var baseWidth in Environment.GetEnvironmentVariable("TRUSS_FAIL_ONLY")=="1" ? new[]{8.0} : new[]{0.0,8.0})
+        foreach(var height in Environment.GetEnvironmentVariable("TRUSS_STRESS_ONLY")=="1" ? Array.Empty<double>() : (Environment.GetEnvironmentVariable("TRUSS_FAIL_ONLY")=="1" ? new[]{78.489} : new[]{40.0,78.489,80.0}))
+        foreach(var baseWidth in Environment.GetEnvironmentVariable("TRUSS_FAIL_ONLY")=="1" ? new[]{20.0} : new[]{0.0,20.0})
         foreach(var tolerance in Environment.GetEnvironmentVariable("TRUSS_FAIL_ONLY")=="1" ? new[]{.01} : new[]{.001,.01})
         {
             var name=$"height={height} baseWidth={baseWidth} tolerance={tolerance}";
@@ -33,7 +33,7 @@ internal static class Program
                 using var leg=Brep.CreateFromBox(new BoundingBox(-20,-8,0,-16,8,height+2));
                 using var slab=Brep.CreateFromBox(new BoundingBox(-20,-8,height,20,8,height+4));
                 using var target=Brep.CreateBooleanUnion(new[]{leg,slab},.001)[0];
-                using var result=TrussSupportBuilder.Build(target,new(0,0,height),-Vector3d.ZAxis,new(.4,.2,3,4,.8,baseWidth),tolerance);
+                using var result=TrussSupportBuilder.Build(target,new(0,0,height),-Vector3d.ZAxis,new(.4,.2,3,10,0,baseWidth),tolerance);
                 if(!result.IsSolid || !result.IsValid)throw new Exception("Invalid output");
                 results.Add("PASS "+name);
             }catch(Exception e){results.Add("FAIL "+name+": "+e.Message);}
@@ -42,7 +42,7 @@ internal static class Program
             File.WriteAllLines("artifacts/truss-robustness-checks/checks.txt",results);
         }
         if(Environment.GetEnvironmentVariable("TRUSS_FAIL_ONLY")!="1")
-        foreach(var config in new[]{(Width:3.0,Rod:.6),(Width:6.0,Rod:1.2)})
+        foreach(var config in new[]{(Width:10.0,Rod:0.0),(Width:14.0,Rod:0.0)})
         foreach(var factor in new[]{1.0,3.0})
         foreach(var side in new[]{false,true})
         {

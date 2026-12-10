@@ -12,6 +12,8 @@ internal sealed record GridfinityParameters(int Columns = 2, int Rows = 2,
     public const double SocketHeight = 4.4; // Truncate the standard 4.65 mm socket before its zero-width rim.
     public const double FootHeight = 4.75;
     public const double DeckThickness = 2.25;
+    public const double BridgeLayerHeight = 0.2;
+    public double BridgeWidth => HoleDiameter / 3.0;
     public bool HasFloor => BaseStyle == GridfinityBaseStyle.Solid;
     public double FloorHeight => HasFloor ? Floor : 0;
     public int FemaleHoleCount => HasFloor ? 4 * Columns * Rows : 0;

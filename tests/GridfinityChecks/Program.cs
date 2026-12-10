@@ -50,7 +50,15 @@ internal static class Program
             foreach(var dx in new[]{-13,13}) foreach(var dy in new[]{-13,13}) {
                 double cx=21+42*x+dx,cy=21+42*y+dy;
                 Assert(!m.IsPointInside(new(cx,cy,.1),.001,true),"Male hole missing");
-                Assert(m.IsPointInside(new(cx,cy,p.HoleDepth+.1),.001,true),"Male hole not blind/deep enough");
+                Assert(m.IsPointInside(new(cx,cy,p.HoleDepth+.45),.001,true),"Male stepped roof not blind");
+                // Independently probe the three roof elevations and preserve the entire magnet volume.
+                double w=p.HoleDiameter/3;
+                Assert(!m.IsPointInside(new(cx+w,cy,p.HoleDepth-.02),.001,true),"Magnet depth reduced");
+                Assert(m.IsPointInside(new(cx+w,cy,p.HoleDepth+.02),.001,true),"First roof missing");
+                Assert(!m.IsPointInside(new(cx,cy+w,p.HoleDepth+.18),.001,true),"First relief too shallow");
+                Assert(m.IsPointInside(new(cx,cy+w,p.HoleDepth+.22),.001,true),"Second roof missing");
+                Assert(!m.IsPointInside(new(cx,cy,p.HoleDepth+.38),.001,true),"Second relief too shallow");
+                Assert(m.IsPointInside(new(cx,cy,p.HoleDepth+.42),.001,true),"Final roof missing");
                 Assert(!f.IsPointInside(new(cx,cy,p.FloorHeight-.1),.001,true),"Female hole missing");
                 if(p.HasFloor) Assert(f.IsPointInside(new(cx,cy,p.FloorHeight-p.HoleDepth-.1),.001,true),"Female floor missing");
                 Assert(m.IsPointInside(new(cx+p.HoleDiameter/2+.05,cy,1),.001,true),"Male hole too wide");

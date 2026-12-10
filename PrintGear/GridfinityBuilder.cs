@@ -45,7 +45,7 @@ internal static class GridfinityBuilder
                 {
                     if (p.HasFloor) femaleHoles.Add(Own(Hole(cx+dx, cy+dy, p.FloorHeight-p.HoleDepth,
                         p.FloorHeight+.1, p.HoleDiameter)));
-                    maleHoles.Add(Own(Hole(cx+dx, cy+dy, -.1, p.HoleDepth, p.HoleDiameter)));
+                    maleHoles.Add(Own(MaleMagnetHole(cx+dx, cy+dy, p)));
                 }
                 if (p.HasFloor) female = Own(Single(Brep.CreateBooleanDifference(new[] { female }, femaleHoles, Tolerance), "母座磁鐵孔"));
                 male = Own(Single(Brep.CreateBooleanDifference(new[] { male }, maleHoles, Tolerance), "公座磁鐵孔"));
@@ -101,6 +101,21 @@ internal static class GridfinityBuilder
             return Single(new[] { loft.CapPlanarHoles(Tolerance) }, "剖面封口");
         }
         finally { foreach (var c in curves) c.Dispose(); }
+    }
+
+    private static Brep MaleMagnetHole(double x, double y, GridfinityParameters p)
+    {
+        // Relief is ABOVE the full-depth circular magnet pocket: strip, then square.
+        var h = GridfinityParameters.BridgeLayerHeight;
+        var w = p.BridgeWidth;
+        using var pocket = Hole(x,y,-.1,p.HoleDepth,p.HoleDiameter);
+        using var extension = Hole(x,y,p.HoleDepth-.05,p.HoleDepth+h,p.HoleDiameter);
+        using var stripBox = new BoundingBox(new Point3d(x-w/2,y-p.HoleDiameter,p.HoleDepth-.05),
+            new Point3d(x+w/2,y+p.HoleDiameter,p.HoleDepth+h)).ToBrep();
+        using var strip = Single(Brep.CreateBooleanIntersection(extension,stripBox,Tolerance), "磁鐵孔第一層橋接");
+        using var square = new BoundingBox(new Point3d(x-w/2,y-w/2,p.HoleDepth+h-.05),
+            new Point3d(x+w/2,y+w/2,p.HoleDepth+2*h)).ToBrep();
+        return Single(Brep.CreateBooleanUnion(new[] { pocket,strip,square },Tolerance), "磁鐵孔分層橋接");
     }
 
     private static Brep Hole(double x,double y,double z0,double z1,double diameter) =>

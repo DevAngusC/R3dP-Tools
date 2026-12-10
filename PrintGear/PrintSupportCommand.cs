@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+using System.Drawing;
 using Rhino;
 using Rhino.Commands;
 using Rhino.DocObjects;
@@ -95,14 +95,21 @@ public sealed partial class PrintSupportCommand : Command
         }
 
         var parameters = new SupportParameters(
-            thickness.CurrentValue, toothLength.CurrentValue, printThickness.CurrentValue);
+            thickness.CurrentValue, toothLength.CurrentValue, SupportParameters.ToothHeight(printThickness.CurrentValue));
         if (!parameters.IsValid(doc.ModelAbsoluteTolerance, out var validationError))
         {
             RhinoApp.WriteLine($"無法建立支撐：{validationError}");
             return Result.Failure;
         }
 
-        var result = RunProfileEdgeMode(doc, parameters, nozzleSize.CurrentValue,
+        var toothWidth = SupportParameters.ToothWidth(nozzleSize.CurrentValue, millimetersToDocument);
+        if (toothWidth > parameters.Thickness + doc.ModelAbsoluteTolerance)
+        {
+            RhinoApp.WriteLine("齒寬（列印噴頭尺寸 + 0.1 mm）不可大於支撐厚度。");
+            return Result.Failure;
+        }
+        RhinoApp.WriteLine($"接觸齒尺寸：寬 {toothWidth:0.###} × 高 {parameters.ContactWidth:0.###}（{doc.ModelUnitSystem}）");
+        var result = RunProfileEdgeMode(doc, parameters, toothWidth, nozzleSize.CurrentValue, printThickness.CurrentValue,
             toothCount.CurrentValue, millimetersToDocument);
         if (result != Result.Success) return result;
         lastSupportType = 0;
@@ -118,6 +125,8 @@ public sealed partial class PrintSupportCommand : Command
         RhinoDoc doc,
         SupportParameters parameters,
         double tipLineWidth,
+        double nozzleSize,
+        double layerHeight,
         int toothCount,
         double millimetersToDocument)
     {
@@ -206,12 +215,13 @@ public sealed partial class PrintSupportCommand : Command
             "PrintSupport.ToothCount",
             toothCount.ToString());
         attributes.SetUserString("PrintSupport.PrintThicknessMm",
-            (parameters.ContactWidth / millimetersToDocument).ToString("G"));
+            (layerHeight / millimetersToDocument).ToString("G"));
         attributes.SetUserString("PrintSupport.NozzleSizeMm",
-            (tipLineWidth / millimetersToDocument).ToString("G"));
+            (nozzleSize / millimetersToDocument).ToString("G"));
         attributes.SetUserString(
             "PrintSupport.TipLineWidthMm",
             (tipLineWidth / millimetersToDocument).ToString("G"));
+        attributes.SetUserString("PrintSupport.ContactAlignment", "TipsOnSelectedEdge");
         attributes.SetUserString(
             "PrintSupport.ToothDirection",
             "WorldXYHorizontal");
